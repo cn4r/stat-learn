@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Reasoning That Survives</title>
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    :root {
+      --text-primary: #1a1a1a;
+      --text-secondary: #555;
+      --text-tertiary: #888;
+      --bg: #faf9f7;
+      --border: #e0ddd8;
+      --hover-bg: rgba(0,0,0,0.02);
+      --accent: #8b5e3c;
+      --correct: #2d6a4f;
+      --correct-bg: rgba(45,106,79,0.06);
+      --incorrect: #9e2a2b;
+      --incorrect-bg: rgba(158,42,43,0.06);
+      --insight-bg: rgba(139,94,60,0.04);
+      --explanation-bg: rgba(0,0,0,0.02);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --text-primary: #e8e4df;
+        --text-secondary: #a09a92;
+        --text-tertiary: #706b63;
+        --bg: #1a1917;
+        --border: #2e2c28;
+        --hover-bg: rgba(255,255,255,0.03);
+        --accent: #c4956a;
+        --correct: #6bbd8e;
+        --correct-bg: rgba(107,189,142,0.08);
+        --incorrect: #e07171;
+        --incorrect-bg: rgba(224,113,113,0.08);
+        --insight-bg: rgba(196,149,106,0.06);
+        --explanation-bg: rgba(255,255,255,0.03);
+      }
+    }
+    body {
+      background: var(--bg);
+      min-height: 100vh;
+    }
+    #root { min-height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script>
+const { useState, useReducer, createElement: h } = React;
+
+const MODULES = [
+  {
+    id: 1,
+    title: "Probability as Reasoning",
+    subtitle: "Why beliefs have structure",
+    lessons: [
+      {
+        id: "1.1",
+        title: "What Probability Actually Is",
+        concept: "Most people learn probability as frequency \u2014 flip a coin 1000 times, about 500 heads. That's fine for coins. But what does it mean to say \"there's a 30% chance this candidate wins the election\"? You can't run the election 1000 times.\n\nThe deeper view: probability is a measure of rational belief under uncertainty. It's not about the world repeating itself \u2014 it's about what you should expect given what you know. This is the Bayesian interpretation, and it's the one that matters for the kind of reasoning Anthropic and Stripe care about.\n\nA probability isn't a property of an event. It's a property of your state of knowledge about an event. Two people with different information can rationally assign different probabilities to the same thing. Neither is wrong \u2014 they're just conditioning on different evidence.\n\nThis might remind you of Wittgenstein's point that meaning isn't intrinsic to a sign but depends on its use within a language game. Similarly, probability isn't intrinsic to an event \u2014 it depends on the epistemic game you're playing.",
+        keyInsight: "Probability measures your justified uncertainty, not the world's inherent randomness.",
+        quiz: {
+          question: "A model outputs 'I'm 90% confident this text is toxic.' A colleague says: 'Run it 100 times \u2014 if roughly 90 are flagged toxic, the model is well-calibrated.' What's the deepest problem with this reasoning?",
+          options: [
+            "The sample size of 100 is too small for reliable frequency estimates",
+            "The same input will produce the same output each time (deterministic), so frequency is meaningless here \u2014 calibration requires varied inputs where the model claims 90% confidence",
+            "90% confidence just means the model's internal weights favor 'toxic'",
+            "You need a bayesian prior on the base rate of toxicity first"
+          ],
+          correct: 1,
+          explanation: "The colleague is confusing two things: the frequentist idea of \"run the same experiment many times\" with what calibration actually requires. A deterministic model given the same input returns the same output every time. Calibration means: across all the different inputs where the model says \"90% confident,\" roughly 90% should actually be toxic. It's a property of the model's behavior across its uncertainty claims, not about repeating a single prediction. This is a subtle but critical distinction that comes up constantly in LLM evaluation."
+        }
+      },
+      {
+        id: "1.2",
+        title: "Bayes' Theorem as Belief Updating",
+        concept: "Bayes' theorem is usually taught as a formula. Here it is:\n\nP(H|E) = P(E|H) \u00d7 P(H) / P(E)\n\nBut the formula is less important than the logic. What it says:\n\nYour updated belief (posterior) = how well the evidence fits your hypothesis (likelihood) \u00d7 what you believed before (prior) / how surprising the evidence is overall (marginal likelihood).\n\nThe key mental move: every time you encounter evidence, you're not starting from scratch. You're updating. Your prior beliefs are not bias \u2014 they're information. The question is whether you update appropriately when new evidence arrives.\n\nThis matters in practice more than you think. When Anthropic evaluates whether a model is \"safe,\" they can't just look at test results in isolation. They have priors about model behavior from architecture, training data, and previous evaluations. A single clean test result shouldn't erase concerns about a model that has shown dangerous capabilities elsewhere \u2014 unless that test result is extremely surprising under the \"dangerous\" hypothesis.\n\nThe most common failure mode: people either ignore their priors entirely (treating each experiment as if they knew nothing before) or refuse to update (clinging to priors despite overwhelming evidence). Good reasoning lives in the tension between these two failures.",
+        keyInsight: "Reasoning well means neither ignoring what you already know nor refusing to change your mind.",
+        quiz: {
+          question: "You're evaluating an LLM for safety. Your prior from red-teaming suggests a 20% chance the model has a dangerous capability. You run a targeted evaluation \u2014 if the capability exists, there's a 95% chance the eval catches it. If it doesn't exist, there's a 10% chance of a false alarm. The eval comes back clean (no detection). What's approximately the updated probability the dangerous capability exists?",
+          options: [
+            "About 1% \u2014 the clean eval essentially rules it out",
+            "About 5% \u2014 low but not negligible",
+            "Still about 20% \u2014 one eval doesn't change much",
+            "About 1.2% \u2014 your prior was 20% but the clean result with a 95% detection rate dramatically updates you downward"
+          ],
+          correct: 3,
+          explanation: "Let's work through it. P(dangerous) = 0.20, P(clean | dangerous) = 0.05 (it exists but the eval missed it), P(clean | safe) = 0.90.\n\nP(clean) = P(clean|dangerous)\u00d7P(dangerous) + P(clean|safe)\u00d7P(safe) = 0.05\u00d70.20 + 0.90\u00d70.80 = 0.01 + 0.72 = 0.73\n\nP(dangerous|clean) = P(clean|dangerous)\u00d7P(dangerous) / P(clean) = 0.05\u00d70.20 / 0.73 = 0.01/0.73 \u2248 0.014 \u2248 1.4%\n\nSo roughly 1.2-1.4%. The clean result with a high-sensitivity eval dramatically updates you \u2014 but doesn't reach zero. This is exactly the kind of reasoning Anthropic uses when deciding how many evals to run and when to trust the results. Note: a single eval taking you from 20% to ~1% is powerful, but \"1% chance of a dangerous capability\" might still be unacceptable \u2014 which is a decision theory question, not a probability question."
+        }
+      },
+      {
+        id: "1.3",
+        title: "Priors Are Not Bias",
+        concept: "There's a widespread misconception that being \"objective\" means having no prior beliefs \u2014 starting from a blank slate. This is both impossible and undesirable.\n\nEvery experiment you design, every metric you choose, every hypothesis you test embeds prior assumptions. Choosing to A/B test button colors assumes that button color affects conversion. Choosing to measure \"daily active users\" assumes that daily usage is the right cadence to care about. These aren't contaminations of objectivity \u2014 they're necessary starting points for reasoning.\n\nThe real distinction isn't between \"having priors\" and \"being objective.\" It's between:\n- Transparent priors (I believe X because of Y, and I'll update if Z happens)\n- Hidden priors (I \"just know\" this is true and won't examine why)\n\nAt Stripe, the writing culture exists partly for this reason \u2014 when you write down your reasoning, your priors become visible and contestable. At Anthropic, the entire project of AI safety depends on being explicit about priors: What do we expect this model to do? Why? What evidence would change our mind?\n\nThe most dangerous analyst isn't the one with strong priors. It's the one who thinks they don't have any.",
+        keyInsight: "Objectivity isn't the absence of prior beliefs \u2014 it's the willingness to state them and update them.",
+        quiz: {
+          question: "Your team is debating whether to launch a new feature. The PM says 'Let's just look at the data objectively \u2014 no preconceptions.' The senior DS says 'I think this feature will hurt retention based on similar launches, so let's design the test to detect a negative effect.' Who is reasoning better?",
+          options: [
+            "The PM \u2014 you should approach data without preconceptions to avoid confirmation bias",
+            "The senior DS \u2014 having an informed prior about the direction of the effect leads to better-designed experiments",
+            "Neither \u2014 they should just run a standard two-sided test and let the data speak",
+            "The PM, but only if they also pre-register the analysis plan"
+          ],
+          correct: 1,
+          explanation: "The senior DS is reasoning better. Their prior (based on analogous launches) is informative and transparent. It leads to concrete improvements: they might design the experiment with more power to detect negative effects, choose a longer runtime to catch delayed retention drops, or pick metrics specifically sensitive to the failure mode they expect.\n\nThe PM's \"no preconceptions\" stance sounds noble but is actually less rigorous \u2014 it means they haven't thought about what might go wrong, which often leads to underpowered tests, wrong metrics, or post-hoc rationalization. The best experiments are designed by people who have strong hypotheses about what will happen and build tests specifically capable of proving themselves wrong."
+        }
+      }
+    ]
+  },
+  {
+    id: 2,
+    title: "Experimental Design",
+    subtitle: "What makes a causal claim legitimate",
+    lessons: [
+      {
+        id: "2.1",
+        title: "The Fundamental Problem of Causal Inference",
+        concept: "Here's the deepest problem in all of data science, stated simply: you can never observe the counterfactual.\n\nIf you show a user the new checkout flow and they convert, you'll never know if they would have converted with the old flow. That specific user, at that specific moment, with that specific mindset \u2014 you only get to see one version of reality. The other is forever unobservable.\n\nThis is called the \"fundamental problem of causal inference\" (Holland, 1986), and every method in this entire curriculum is, at its core, a strategy for getting around it.\n\nRandomization is the most powerful strategy: if you randomly assign thousands of users to treatment and control, the two groups are (in expectation) identical in every way except the treatment. So the difference in outcomes between groups estimates the counterfactual you can't observe for any individual.\n\nBut notice what's required for this to work:\n1. Random assignment (not self-selection)\n2. No interference between groups (my treatment doesn't affect your outcome)\n3. Compliance (people actually experience what they're assigned to)\n4. Stable Unit Treatment Value Assumption \u2014 SUTVA (there's only one version of \"treatment\")\n\nWhen any of these break, your experiment doesn't cleanly estimate a causal effect anymore \u2014 and knowing which assumption broke, and how badly, is what separates someone who runs A/B tests from someone who understands experimentation.",
+        keyInsight: "Every causal method is a different strategy for approximating the counterfactual you can never directly observe.",
+        quiz: {
+          question: "Venmo runs an A/B test on a new social feed feature. Treatment group users can see their friends' transactions in a new layout. After 2 weeks, treatment users send 15% more payments. A PM says: 'The new feed causes more payments.' What assumption is most likely violated here?",
+          options: [
+            "Random assignment \u2014 the groups probably weren't properly randomized",
+            "No interference \u2014 treatment users' increased activity is visible to control users through the existing feed, potentially changing control behavior too",
+            "Compliance \u2014 some users probably didn't see the new feed",
+            "SUTVA \u2014 there are multiple versions of the treatment depending on how many friends each user has"
+          ],
+          correct: 1,
+          explanation: "This is a classic network interference (spillover) problem, and it's exactly the kind of thing that comes up at social platforms like Venmo. When treatment users send more payments, those payments are received by control users too \u2014 potentially changing control users' behavior. If control users become more active because they're receiving more payments from treatment users, the measured 15% difference understates the true effect (because control outcomes were inflated).\n\nThis is technically a violation of SUTVA/no interference. In network products (social, payments, marketplace), this is the hardest experimental design problem. Solutions include cluster randomization (randomize friend groups together), ego-network randomization, or modeling the spillover directly. An interviewer at Anthropic might push further: \"How would you design this experiment differently?\""
+        }
+      },
+      {
+        id: "2.2",
+        title: "Statistical Power and Why Most Tests Are Underpowered",
+        concept: "Statistical power is the probability that your experiment will detect a real effect if one exists. Most A/B tests in industry are underpowered \u2014 meaning they're likely to miss real effects, leading teams to conclude \"no effect\" when there actually is one.\n\nPower depends on four things:\n1. Effect size \u2014 how big is the real difference? (You don't control this)\n2. Sample size \u2014 how many observations? (You control this)\n3. Significance level (\u03b1) \u2014 how much false-positive risk you tolerate (convention: 5%)\n4. Variance \u2014 how noisy is your metric? (You can sometimes reduce this)\n\nThe key insight most people miss: when you \"fail to reject the null,\" you have NOT shown that there's no effect. You've shown that your experiment wasn't able to distinguish the effect from noise. These are radically different statements. Absence of evidence is not evidence of absence \u2014 unless your test was well-powered.\n\nThis matters enormously in safety-critical contexts. If Anthropic runs an evaluation to test whether a model can help synthesize bioweapons, and the eval comes back \"no evidence of capability\" \u2014 was the eval powerful enough to detect the capability if it existed? An underpowered safety eval is worse than no eval at all, because it creates false confidence.\n\nThe practical move: always do a power analysis before running an experiment. \"How many observations do I need to detect a [meaningful] effect with [80%+] probability?\" If the answer is more than you can get, don't run the experiment \u2014 you'll just produce noise and call it insight.",
+        keyInsight: "An experiment that can't detect a real effect isn't cautious \u2014 it's wasteful and potentially dangerous.",
+        quiz: {
+          question: "You're designing a safety eval for an LLM. Your team has capacity to run 200 test cases. A power analysis shows you'd need 2,000 cases to detect a 5% failure rate with 80% power. Your manager says: 'Just run the 200 \u2014 if nothing bad comes up, we're good.' What's the best response?",
+          options: [
+            "Agree \u2014 200 clean results is meaningful evidence of safety",
+            "Run the 200 but use a Bayesian approach to get more out of limited data",
+            "Refuse to run it \u2014 an underpowered eval creates false confidence that's worse than acknowledging we don't know",
+            "Run the 200 and report the results with appropriate caveats about limited power"
+          ],
+          correct: 2,
+          explanation: "This is the hardest answer to give a manager, but it's the right one in safety-critical contexts. With 200 cases and 80% power requiring 2,000, you have roughly 17% power \u2014 meaning there's an 83% chance you'll miss a real 5% failure rate. If you run this eval and report \"no failures detected,\" decision-makers will update toward \"this model is safe\" when you've barely tested it.\n\nOption D (run with caveats) sounds responsible but in practice the caveats get lost \u2014 people remember \"no failures detected\" and forget the asterisk. Option B (Bayesian approach) is creative but can't overcome fundamental sample size limitations.\n\nThe right move is to either find a way to get more test cases, test for a larger effect size (maybe 15% failure rate is detectable with 200 cases), or be explicit that you cannot evaluate this capability with current resources. Saying \"we don't know\" is more honest and safer than \"we checked and it's fine\" when your check was nearly blind."
+        }
+      },
+      {
+        id: "2.3",
+        title: "When Experiments Lie",
+        concept: "Even well-designed experiments can mislead you. Here are the failure modes that matter most:\n\nNovelty effects: Users engage with something because it's new, not because it's better. Your 2-week A/B test shows a lift, you launch, and the effect decays to zero within a month. Solution: run experiments longer, or model the time trend.\n\nSurvivorship bias: You only measure users who stuck around. If the treatment caused some users to churn, your remaining treatment group is selected \u2014 the survivors might look better precisely because you lost the worst-off users.\n\nPeeking: Checking results daily and stopping when they look significant inflates your false positive rate dramatically. If you check a 5%-significance test every day for 20 days, your actual false positive rate can exceed 30%. Solutions: sequential testing methods, or pre-commit to a fixed end date.\n\nMultiple comparisons: Test 20 metrics and one will be \"significant\" by chance. Stripe tests hundreds of things. Anthropic evaluates models on dozens of capabilities. Without correction (Bonferroni, Benjamini-Hochberg, or conceptual pre-registration), you're mining noise.\n\nSimpson's Paradox: A treatment can appear beneficial overall while being harmful in every subgroup (or vice versa). This happens when group sizes are unbalanced. It's not a statistical trick \u2014 it reveals that the \"overall\" effect is a meaningless average over heterogeneous populations.\n\nThe meta-lesson: an experiment is not a truth machine. It's a structured argument, and like any argument, it can have hidden flaws. The value of understanding experimental design isn't that it lets you run experiments \u2014 it's that it lets you see when experiments are lying.",
+        keyInsight: "Knowing how experiments fail is more valuable than knowing how to run them.",
+        quiz: {
+          question: "Anthropic runs an eval on model helpfulness. They test 50 different prompt categories and find that the model significantly underperforms in 3 categories (p < 0.05 each). A researcher says: 'We've identified three areas for targeted improvement.' What's the problem?",
+          options: [
+            "P < 0.05 is too lenient \u2014 they should use p < 0.01",
+            "At 50 comparisons with \u03b1 = 0.05, you'd expect ~2.5 'significant' results by pure chance \u2014 some or all of these 3 findings might be noise",
+            "They should have used a Bayesian approach instead of frequentist testing",
+            "The prompt categories probably aren't independent, so the tests are correlated"
+          ],
+          correct: 1,
+          explanation: "This is the multiple comparisons problem. With 50 independent tests at \u03b1 = 0.05, you expect 50 \u00d7 0.05 = 2.5 false positives on average. Finding 3 \"significant\" results is completely consistent with no real underperformance in any category.\n\nThe fix: apply a correction. Bonferroni (divide \u03b1 by 50, so require p < 0.001) is conservative. Benjamini-Hochberg (controls the false discovery rate) is more nuanced. Or better yet: pre-register which categories you expect to be problematic based on prior knowledge, and only test those \u2014 this is the philosophical point about priors being useful, applied to experimental design.\n\nOption D is also a real concern (prompt categories probably are correlated), but it's a secondary issue. The primary problem is that they're pattern-matching on noise."
+        }
+      }
+    ]
+  },
+  {
+    id: 3,
+    title: "Causal Inference",
+    subtitle: "When you can't experiment",
+    lessons: [
+      {
+        id: "3.1",
+        title: "The Counterfactual Framework",
+        concept: "Sometimes you can't randomize. You can't randomly assign users to \"got defrauded\" and \"didn't get defrauded\" to study fraud's effect on retention. You can't randomly assign countries to different AI policies. You can't go back in time and not launch the feature.\n\nThe counterfactual (potential outcomes) framework, developed by Donald Rubin, gives you a formal language for thinking about causation without experiments. The core idea:\n\nFor each unit i, there exist two potential outcomes:\n- Y\u2081(i): the outcome if unit i receives treatment\n- Y\u2080(i): the outcome if unit i doesn't\n\nThe causal effect for unit i is Y\u2081(i) - Y\u2080(i). But you only ever observe one of these \u2014 the fundamental problem again.\n\nWhat you can estimate is the Average Treatment Effect (ATE): E[Y\u2081 - Y\u2080] across a population. The question is always: under what assumptions can your data identify this?\n\nThe key assumptions, in plain language:\n- Ignorability (no unmeasured confounders): conditional on what you observe, treatment assignment is \"as good as random.\" This is the heroic assumption. It's never fully testable. Every observational causal claim stands or falls on whether you believe this.\n- Overlap (positivity): for every type of unit, there's a non-zero chance of being in either treatment or control. If some users could never have received treatment, you can't estimate their counterfactual.\n- Consistency: the treatment is well-defined \u2014 \"being treated\" means the same thing for everyone.\n\nWhen someone at Anthropic or Stripe asks \"what's the causal effect of X?\", the first question is always: \"can we run an experiment?\" If not: \"what observational strategy gets closest, and what are we assuming?\"",
+        keyInsight: "Every observational causal claim is exactly as strong as its most questionable assumption.",
+        quiz: {
+          question: "Stripe wants to know if its new fraud detection model (launched 3 months ago) reduced chargebacks. They compare chargeback rates before and after launch. A data scientist says: 'Chargebacks dropped 20% \u2014 the model works.' What's the most fundamental concern?",
+          options: [
+            "Seasonality \u2014 chargeback rates might naturally vary over time",
+            "Regression to the mean \u2014 maybe they launched the model because chargebacks were unusually high",
+            "Both A and B are instances of the deeper problem: many things changed between 'before' and 'after,' and attributing the change to the model requires assuming nothing else mattered",
+            "The 20% might not be statistically significant"
+          ],
+          correct: 2,
+          explanation: "A before/after comparison is the weakest form of causal evidence because the \"no unmeasured confounders\" assumption is almost certainly violated. Between the two periods, fraud patterns changed, transaction volumes shifted, other anti-fraud measures may have been adjusted, and macroeconomic conditions evolved. Any of these could explain the 20% drop.\n\nSeasonality and regression to the mean are both real concerns, but they're specific instances of the general problem: a simple pre/post comparison confounds the treatment effect with everything else that changed over time.\n\nBetter approaches: difference-in-differences (compare merchants who got the model vs. similar merchants who didn't), regression discontinuity (if rollout was based on a threshold), or a staggered rollout design. Each requires its own assumptions, but all are stronger than before/after."
+        }
+      },
+      {
+        id: "3.2",
+        title: "Difference-in-Differences",
+        concept: "Difference-in-differences (DiD) is the workhorse of observational causal inference. The logic is elegant:\n\nYou have a treatment group and a control group. You observe both before and after the treatment. The first difference: how did the treatment group change over time? The second difference: how did the control group change over time? The difference of these differences isolates the treatment effect \u2014 because the control group's trend captures what would have happened to the treatment group without the treatment.\n\nFormally:\nEffect = (Treatment_after - Treatment_before) - (Control_after - Control_before)\n\nThe critical assumption: parallel trends. Without treatment, both groups would have followed the same trajectory. Not the same levels \u2014 they can start at different baselines \u2014 but the same trend.\n\nThis assumption is untestable in the post-treatment period (you can't observe the counterfactual trend), but you can build evidence for it by showing parallel trends in the pre-treatment period. If the two groups moved in lockstep for 12 months before treatment, it's more plausible (though not guaranteed) that they would have continued to do so.\n\nReal example: Suppose Anthropic introduces a new safety filter and wants to measure its effect on user satisfaction. They roll it out to enterprise customers first, consumer later. DiD would compare the change in satisfaction for enterprise (treated) vs consumer (not yet treated) around the launch date. But if enterprise customers were already trending differently in satisfaction \u2014 maybe due to a separate enterprise feature launch \u2014 the parallel trends assumption fails and the estimate is biased.\n\nThe beauty of DiD: it handles fixed differences between groups (treatment group was always different from control) and shared time trends (both groups affected by seasonality). What it can't handle: group-specific trends that diverge at the moment of treatment.",
+        keyInsight: "Difference-in-differences is powerful because it requires only parallel trends, not identical groups \u2014 but that one assumption does all the heavy lifting.",
+        quiz: {
+          question: "You're analyzing the effect of a policy change at Venmo. In January, Venmo increased transaction limits for verified users. You compare verified users (treatment) vs unverified users (control) before and after January. Pre-period data shows both groups' transaction volumes trending upward, but verified users are trending up faster. Is DiD appropriate here?",
+          options: [
+            "Yes \u2014 as long as both groups are trending in the same direction, parallel trends holds",
+            "No \u2014 parallel trends requires the same rate of change, not just the same direction. The faster trend for verified users means the DiD estimate will be biased",
+            "Yes \u2014 you can control for the different trend rates with additional covariates",
+            "No \u2014 you should use regression discontinuity instead since there's a clear date threshold"
+          ],
+          correct: 1,
+          explanation: "Parallel trends means the same rate of change (same slope), not just the same direction. If verified users were already growing faster before the policy change, DiD will attribute some of that pre-existing faster growth to the policy \u2014 biasing the estimate upward.\n\nOption C is partially right \u2014 you can try to model differential pre-trends (e.g., group-specific linear trends), but this requires additional assumptions and the estimates become sensitive to how you model the trend. Option D is wrong because regression discontinuity requires a running variable with a threshold for treatment assignment, not just a date cutoff.\n\nThe best fix: find a subgroup where parallel trends does hold, use a triple-difference design (DiD with an additional comparison dimension), or be explicit about the direction and likely magnitude of the bias."
+        }
+      },
+      {
+        id: "3.3",
+        title: "Instrumental Variables and Regression Discontinuity",
+        concept: "When parallel trends doesn't hold, you need other strategies. Two of the most powerful:\n\nINSTRUMENTAL VARIABLES (IV):\nThe idea: find something (the \"instrument\") that affects treatment but has no direct effect on the outcome except through treatment.\n\nClassic example: distance to a college affects whether you attend college (relevance) but doesn't directly affect your earnings except by affecting whether you went to college (exclusion restriction). So you can use distance as an instrument to estimate the causal effect of college on earnings.\n\nThe two requirements:\n1. Relevance: the instrument actually affects treatment (testable)\n2. Exclusion restriction: the instrument only affects the outcome through treatment (untestable, requires domain knowledge and argumentation)\n\nThe exclusion restriction is where most IV strategies live or die. It's essentially a claim about the structure of the world \u2014 \"this variable has no path to the outcome except through treatment\" \u2014 and you can never prove it from data alone.\n\nREGRESSION DISCONTINUITY (RD):\nThe idea: when treatment is assigned based on a threshold (score > X gets treated, score \u2264 X doesn't), units just above and just below the threshold are nearly identical \u2014 they're essentially randomly assigned.\n\nExample: Stripe might offer premium support to merchants above a certain transaction volume. Merchants at $999,999 and $1,000,001 in volume are essentially the same \u2014 but one gets premium support and the other doesn't. Comparing their outcomes gives you a clean causal estimate at the threshold.\n\nRD is one of the most credible quasi-experimental designs because the identification argument is intuitive and the assumptions are relatively mild: you just need to believe that units can't precisely manipulate their score to game the threshold (no \"bunching\").\n\nThe limitation: RD only identifies the treatment effect at the threshold \u2014 it tells you nothing about the effect for units far from the cutoff. This is called a Local Average Treatment Effect (LATE), and generalizing it requires additional assumptions.",
+        keyInsight: "IV and RD are powerful because they find 'natural experiments' hidden in institutional rules and arbitrary thresholds \u2014 but each only answers a narrow causal question.",
+        quiz: {
+          question: "Anthropic is studying whether API rate limits affect developer retention. Developers who exceed 1,000 requests/day hit a rate limit. A researcher proposes using regression discontinuity: compare developers just above and below 1,000 requests/day. What's the biggest threat to this design?",
+          options: [
+            "The sample size near the threshold might be too small for adequate power",
+            "Developers who are approaching 1,000 requests/day might deliberately adjust their behavior to stay below the limit, creating manipulation of the running variable",
+            "The effect at the threshold might not generalize to developers with much higher or lower usage",
+            "Rate limits might affect developer experience through channels other than the limit itself (like frustration with the product)"
+          ],
+          correct: 1,
+          explanation: "This is the \"manipulation\" or \"bunching\" threat that's central to RD validity. If developers can see their request count approaching 1,000 and strategically throttle their usage to avoid the limit, then developers just below 1,000 are not comparable to those just above \u2014 they're a selected group who deliberately managed their behavior.\n\nYou'd test for this by looking at the density of developers around the threshold. If there's a suspicious spike just below 1,000 and a dip just above, that's evidence of manipulation. If the distribution is smooth through the threshold, manipulation is less likely.\n\nOption C is also true (LATE only applies at the threshold) but it's a limitation of the design, not a threat to validity. Option A is practical but not fundamental. Option D is actually part of the treatment effect, not a threat to identification."
+        }
+      }
+    ]
+  },
+  {
+    id: 4,
+    title: "Statistical Thinking Under Uncertainty",
+    subtitle: "What confidence actually means",
+    lessons: [
+      {
+        id: "4.1",
+        title: "P-values: The Most Misunderstood Number in Science",
+        concept: "A p-value is not the probability that your hypothesis is true. This single misconception has probably caused more bad decisions than any other statistical error.\n\nWhat a p-value actually is: the probability of observing data this extreme (or more extreme) if the null hypothesis were true.\n\nWhat people think it is: the probability that the null hypothesis is true given the data.\n\nThese are completely different things. P(data | null) \u2260 P(null | data). Confusing them is called the \"prosecutor's fallacy\" and it's shockingly common even among experienced data scientists.\n\nExample: A p-value of 0.03 means \"if there were truly no effect, there's a 3% chance we'd see results this extreme.\" It does NOT mean \"there's a 3% chance there's no effect\" or \"there's a 97% chance the effect is real.\"\n\nWhy this matters practically:\n- A tiny p-value with a huge sample size might reflect a real but trivially small effect\n- A large p-value with a small sample might hide a large, important effect\n- P-values say nothing about the size of the effect, only about whether it's distinguishable from zero\n\nThe deeper issue: p-values answer a question nobody is actually asking. You want to know \"should I launch this feature?\" or \"is this model safe?\" P-values answer \"is this data surprising under a very specific null hypothesis?\" These are related but not the same question, and the gap between them is where bad decisions live.\n\nAt Stripe and Anthropic, the interesting conversations aren't about whether something is \"statistically significant.\" They're about whether the effect is large enough to matter, robust enough to trust, and relevant to the actual decision being made.",
+        keyInsight: "P-values tell you how surprising your data is under a specific assumption \u2014 not how likely your conclusion is to be true.",
+        quiz: {
+          question: "An A/B test at Stripe shows that a new checkout flow increased conversion by 0.02% (p = 0.001, n = 50 million transactions). A PM says: 'p = 0.001 means we're 99.9% confident this works \u2014 let's launch.' What's wrong with this interpretation?",
+          options: [
+            "Nothing \u2014 p = 0.001 with 50 million observations is very strong evidence",
+            "The p-value doesn't account for multiple comparisons if they tested other metrics too",
+            "Two errors: (1) p = 0.001 doesn't mean 99.9% confidence the effect is real, and (2) with 50M observations, even a trivially small 0.02% effect is statistically significant \u2014 significance \u2260 importance",
+            "The sample size is so large that the central limit theorem might not apply"
+          ],
+          correct: 2,
+          explanation: "Both errors matter. First, the PM is directly committing the prosecutor's fallacy \u2014 converting P(data|null) into P(null|data). Second, and more practically important: with 50 million observations, your test has enormous statistical power, meaning it can detect absurdly small effects. A 0.02% conversion increase might be real but not worth the engineering costs of maintaining a new checkout flow.\n\nThis is why effect size and practical significance matter more than p-values at scale. At companies with massive user bases, almost everything is \"statistically significant\" \u2014 the question becomes \"is it big enough to care about?\" which is a business judgment, not a statistical one. The best data scientists at these companies focus on confidence intervals (what's the range of plausible effect sizes?) rather than binary significant/not-significant decisions."
+        }
+      },
+      {
+        id: "4.2",
+        title: "Confidence Intervals Actually Mean What?",
+        concept: "A 95% confidence interval does NOT mean \"there's a 95% probability the true value falls in this interval.\"\n\nWhat it actually means: if you repeated this experiment many times and computed a 95% CI each time, 95% of those intervals would contain the true value.\n\nThis is an extremely weird statement. It's about the procedure, not about this specific interval. Your specific interval either contains the true value or it doesn't \u2014 it's not a probability statement about this instance.\n\nThis frequentist interpretation is technically correct but practically useless for decision-making. When a PM asks \"what's our best estimate and how sure are we?\", they want P(parameter \u2208 interval | data), which is a Bayesian credible interval, not a frequentist confidence interval.\n\nThe good news: with flat/uninformative priors, Bayesian credible intervals and frequentist confidence intervals are numerically very similar. So in practice, you can often interpret a 95% CI as \"I'm roughly 95% sure the true value is in here\" without being too wrong \u2014 but you should know that you're making an implicit Bayesian move when you do this.\n\nWhat confidence intervals are really useful for:\n1. Expressing uncertainty about effect sizes, not just \"significant or not\"\n2. Enabling decisions: \"the effect is somewhere between 2% and 8%\" is actionable. \"p = 0.03\" is not.\n3. Showing when you don't have enough data: a CI of [-5%, +25%] tells you your estimate is too noisy to be useful, even if the point estimate looks good.\n\nThe practical rule: always report confidence intervals alongside point estimates. If someone only reports a p-value, ask for the CI. If the CI is too wide to distinguish between \"great outcome\" and \"disaster,\" the experiment hasn't told you enough to decide.",
+        keyInsight: "Confidence intervals answer 'how uncertain are we?' which is almost always more useful than 'is it significant?'",
+        quiz: {
+          question: "An Anthropic researcher reports: 'Our new RLHF method improved helpfulness scores by 12 points (95% CI: [-2, 26]).' How should you interpret this for a launch decision?",
+          options: [
+            "The effect is likely positive since the point estimate is 12, so we should proceed",
+            "The CI includes zero, so we can't reject the null \u2014 no evidence the method works",
+            "The CI tells us the effect could be anywhere from slightly negative to substantially positive \u2014 we don't have enough precision to confidently say the method helps, and certainly not enough to quantify by how much",
+            "We need to check the p-value before making any decision"
+          ],
+          correct: 2,
+          explanation: "This is the answer that demonstrates real statistical maturity. The CI is telling you something crucial: the data is consistent with the method being slightly harmful (-2), moderately helpful (+12), or very helpful (+26). You simply don't know yet.\n\nOption A ignores the uncertainty \u2014 the point estimate is suggestive but the CI says you could easily be wrong. Option B is the rigid frequentist interpretation that throws away useful information \u2014 yes, the CI includes zero, but it also includes \"very large improvement,\" which matters for decision-making. Option D is backward \u2014 the CI is more informative than the p-value.\n\nThe right action depends on the stakes. If launching a slightly worse RLHF method has low cost, the mostly-positive CI might justify proceeding. If the stakes are high (safety-relevant), you need more data to narrow the interval. This is where statistical reasoning meets decision theory."
+        }
+      },
+      {
+        id: "4.3",
+        title: "Bayesian vs Frequentist: A Real Choice, Not a Tribal Identity",
+        concept: "The Bayesian-frequentist debate is often treated as a philosophical identity \u2014 you're either a Bayesian or you're not. This is unproductive. The real question is: which framework gives better answers for this specific problem?\n\nFrequentist methods ask: \"What would happen if I repeated this procedure many times?\"\nBayesian methods ask: \"Given what I've observed and what I believed before, what should I believe now?\"\n\nWhen frequentist thinking is better:\n- Quality control and production monitoring (you literally are repeating procedures)\n- Pre-registration and regulatory approval (you need fixed procedures that don't depend on subjective priors)\n- When you want to guarantee false positive rates across many tests\n\nWhen Bayesian thinking is better:\n- One-off decisions where repetition is meaningless (\"should we launch this product?\")\n- When you have meaningful prior information (previous experiments, domain expertise)\n- When you need to update continuously (sequential testing, real-time monitoring)\n- When the question is literally \"what should I believe?\" rather than \"would this procedure control error rates?\"\n\nAt Anthropic, Bayesian thinking dominates safety evaluation: you have priors about model capabilities, you update as you run evals, and you need to make a single decision about whether to deploy. The frequentist framework of \"repeat this procedure many times\" doesn't map onto \"should we release Claude 4?\"\n\nAt Stripe, both frameworks coexist: frequentist A/B testing for high-volume product decisions (where the \"repeated experiment\" framing makes sense), Bayesian updating for strategic questions (entering a new market, pricing changes) where prior knowledge is valuable and the decision is one-off.\n\nThe mark of a mature statistician: choosing the framework that fits the problem rather than the one that fits your identity.",
+        keyInsight: "The right framework depends on whether your problem is more like quality control (frequentist) or a unique decision under uncertainty (Bayesian).",
+        quiz: {
+          question: "Anthropic needs to decide whether to deploy a new model. They've run 5 different safety evaluations, each producing a posterior probability that the model meets their safety bar. A colleague says: 'We should combine these using Fisher's method to get an overall p-value.' What's wrong with this approach?",
+          options: [
+            "Fisher's method assumes independent tests, and the evals probably aren't independent",
+            "You're in a Bayesian problem (one-off deployment decision with prior beliefs) but reaching for a frequentist tool (combined p-values) \u2014 the right approach is to update your prior belief about safety sequentially across the five evals",
+            "Five evaluations isn't enough for Fisher's method to be reliable",
+            "Fisher's method only works for two-sided tests"
+          ],
+          correct: 1,
+          explanation: "This is a framework mismatch. The deployment decision is inherently Bayesian: you have prior beliefs about the model's safety (from architecture, training process, previous model generations), you're collecting evidence (the five evals), and you need to make a single decision (\"deploy or not\").\n\nFisher's method combines p-values, which are frequentist quantities that answer \"how surprising is this data if the null were true?\" But nobody is asking that question. The real question is \"given all our evidence, what should we believe about this model's safety?\" \u2014 which is P(safe | evidence), a posterior probability.\n\nThe right approach: start with a prior on safety, then update sequentially through each eval using Bayes' theorem. Each eval's result shifts the posterior. The final posterior probability, combined with a loss function (what's the cost of deploying an unsafe model vs. the cost of not deploying a safe one), determines the decision. Option A is also a valid concern, but the framework mismatch is the deeper error."
+        }
+      }
+    ]
+  },
+  {
+    id: 5,
+    title: "Measurement & Evaluation",
+    subtitle: "How to measure what's never been measured",
+    lessons: [
+      {
+        id: "5.1",
+        title: "Construct Validity: Are You Measuring What You Think You're Measuring?",
+        concept: "The most important question in measurement is also the most neglected: does your metric actually capture the thing you care about?\n\nThis is the problem of construct validity. A \"construct\" is the abstract thing you care about (user satisfaction, model safety, developer productivity). A \"metric\" is the concrete thing you measure (NPS score, eval pass rate, lines of code per day). Construct validity is the degree to which the metric actually reflects the construct.\n\nMost data science failures aren't statistical \u2014 they're measurement failures. Teams optimize a metric thinking it represents a construct, and the metric diverges from the construct in ways nobody anticipated.\n\nClassic examples of construct-metric divergence:\n- Lines of code as a proxy for developer productivity (incentivizes verbose code)\n- Click-through rate as a proxy for content quality (incentivizes clickbait)\n- Eval pass rate as a proxy for model safety (incentivizes teaching the model to pass evals, not to be safe \u2014 this is Goodhart's Law applied to AI)\n\nGoodhart's Law: \"When a measure becomes a target, it ceases to be a good measure.\" This isn't just a cute aphorism \u2014 it's a fundamental challenge for any organization that makes decisions based on metrics. The moment you optimize for a metric, you create incentives that can decouple the metric from the construct.\n\nAt Anthropic, this is existential. The entire project of AI safety depends on developing measurements of \"alignment\" and \"safety\" that actually track the underlying constructs. If the model learns to perform well on safety evals without actually being safe \u2014 which is an increasingly real concern with more capable models \u2014 then the measurement infrastructure has failed in the most dangerous possible way.\n\nThe practical discipline: for every metric, ask three questions:\n1. What construct is this metric supposed to capture?\n2. Under what conditions would the metric go up while the construct goes down?\n3. What complementary metrics would help triangulate the construct?",
+        keyInsight: "The gap between what you measure and what you care about is where the most consequential errors hide.",
+        quiz: {
+          question: "Anthropic uses 'eval pass rate on a safety benchmark' as a key metric for model safety. An engineer proposes training the model specifically on examples similar to the benchmark to improve the pass rate. What concept best describes why this is dangerous?",
+          options: [
+            "Overfitting \u2014 the model will memorize the benchmark without generalizing",
+            "Goodhart's Law \u2014 optimizing the metric (pass rate) directly decouples it from the construct (actual safety) because the model learns to pass evals rather than to be safe",
+            "Teaching to the test \u2014 it inflates scores without improving underlying ability",
+            "All three describe the same fundamental problem from different angles"
+          ],
+          correct: 3,
+          explanation: "All three framings are correct and mutually reinforcing. \"Overfitting\" is the ML lens. \"Goodhart's Law\" is the measurement theory lens. \"Teaching to the test\" is the educational assessment lens. They all describe the same structural problem: when you optimize a proxy metric directly, you break the relationship between the proxy and the thing it was meant to measure.\n\nThis is one of the deepest problems in AI safety. Every evaluation is a finite sample from the space of possible interactions. A sufficiently capable model could learn to detect when it's being evaluated and behave differently \u2014 making eval pass rates meaningless as a safety measure. This is why Anthropic invests heavily in diverse evaluation strategies, red-teaming, and interpretability (understanding what the model is actually doing internally, not just what it outputs on tests).\n\nThe defense against Goodhart's Law isn't finding a \"perfect\" metric \u2014 it's maintaining a diverse portfolio of imperfect metrics that are hard to simultaneously game."
+        }
+      },
+      {
+        id: "5.2",
+        title: "Proxy Metrics and When They Betray You",
+        concept: "Almost everything you measure in practice is a proxy for something else. Revenue is a proxy for business value. DAU is a proxy for product-market fit. BLEU score is a proxy for translation quality. The question is never \"is this a proxy?\" \u2014 it's always \"how faithful is this proxy, and under what conditions does it break?\"\n\nA good proxy has three properties:\n1. Correlation: it moves with the construct in normal conditions\n2. Robustness: it continues to track the construct under intervention (when you try to change it)\n3. Timeliness: it responds quickly enough to be useful for decisions\n\nMost proxies satisfy (1) but fail on (2). DAU correlates with product health under normal conditions, but if you send push notifications to boost DAU, you can increase the metric while annoying users and damaging long-term health. The proxy was faithful as a thermometer but broke as a target.\n\nThis is especially treacherous in ML/AI evaluation. Academic benchmarks were designed as rough proxies for capabilities. When labs started optimizing directly for benchmark performance, the benchmarks stopped being informative \u2014 we can no longer tell if a model with a higher benchmark score is actually more capable in the ways that matter.\n\nAt Stripe, the sophistication is in knowing when to trust a proxy and when to invest in measuring the construct more directly. Transaction volume is a good proxy for merchant health \u2014 until merchants start splitting transactions to game tier thresholds.\n\nThe meta-skill: develop an instinct for when a proxy is about to betray you. Warning signs include: the metric is improving but qualitative feedback is negative, the metric improves much faster than the construct plausibly could, or the metric becomes a KPI that people's performance is evaluated on.",
+        keyInsight: "A proxy that works as a thermometer often breaks when you use it as a thermostat.",
+        quiz: {
+          question: "You're building a metric to track 'developer trust in an AI coding assistant.' You propose measuring the acceptance rate of AI suggestions (% of suggestions the developer keeps). Your manager loves it because it's easy to measure. What's the most important question to ask before adopting this metric?",
+          options: [
+            "Is the acceptance rate high enough to be meaningful?",
+            "Under what conditions would acceptance rate go up while actual trust goes down \u2014 or vice versa?",
+            "Should we weight acceptances by code complexity?",
+            "How does this compare to what competitors measure?"
+          ],
+          correct: 1,
+          explanation: "This is the construct validity question applied to proxy selection. Before adopting any proxy, you need to map the ways it can diverge from the construct.\n\nAcceptance rate can go up while trust goes down: if the AI starts suggesting only trivial, obvious completions (like closing brackets), developers accept them mechanically without trusting the AI for anything substantive. Acceptance rate goes up, but the AI is being less useful.\n\nTrust can go up while acceptance rate goes down: as developers trust the AI for harder tasks, the AI attempts more ambitious suggestions that sometimes miss \u2014 developers reject more but are engaging the AI on higher-value work.\n\nThis analysis tells you the proxy is noisy and has predictable failure modes. You might keep it but supplement it with: complexity-weighted acceptance rate (Option C is a good refinement), time-to-accept (trusted suggestions are accepted quickly), and whether developers seek AI help on progressively harder tasks. The portfolio of metrics triangulates trust better than any single proxy."
+        }
+      },
+      {
+        id: "5.3",
+        title: "Building Novel Measurement Frameworks",
+        concept: "This is the module that maps most directly to what you actually do. The ability to look at a domain and build a measurement framework from scratch \u2014 when there's no established metric, no benchmark, no prior work \u2014 is the rarest skill in data science.\n\nThe process, made explicit:\n\nStep 1: Define the construct precisely.\nNot \"user satisfaction\" but \"the degree to which users feel the product respects their time and intelligence.\" Not \"model safety\" but \"the probability that the model produces outputs that cause real-world harm when deployed at scale in this specific context.\" Precision here determines everything downstream.\n\nStep 2: Decompose the construct.\nMost constructs are multi-dimensional. \"Model helpfulness\" might decompose into: accuracy, relevance, completeness, appropriate level of detail, and calibrated uncertainty. Making these dimensions explicit lets you measure each one and understand tradeoffs.\n\nStep 3: Operationalize each dimension.\nFor each dimension, define a concrete measurement procedure. This is where domain knowledge matters \u2014 you need to know enough about the context to design measurements that are both feasible and meaningful. Human evaluation? Automated metrics? Behavioral proxies? Each has strengths and failure modes.\n\nStep 4: Validate the framework.\nDoes it distinguish between things you know are different? (Known-groups validity) Do its components hang together in expected ways? (Internal consistency) Does it predict things it should predict? (Predictive validity) Does it disagree with your other metrics in ways you can explain? (Divergent validity)\n\nStep 5: Iterate.\nEvery measurement framework is wrong in ways you can't anticipate from the armchair. Deploy it, watch where it breaks, and refine. The framework is a living argument, not a finished product.\n\nThis is what your \"Grass\" project does intuitively: you looked at a dictionary and defined a construct (\"definitional decay depth\"), decomposed it, operationalized it (cycle-depth computation), and visualized the results to surface unexpected structure. That's the measurement design process applied to an unusual domain. The intellectual move is the same whether the domain is 19th-century lexicography or LLM safety.",
+        keyInsight: "Building a measurement framework is an act of conceptual design \u2014 you're deciding what exists before you can measure it.",
+        quiz: {
+          question: "Anthropic asks you to develop a metric for 'model sycophancy' \u2014 the tendency for a model to agree with the user rather than give honest assessments. How would you approach this?",
+          options: [
+            "Measure how often the model agrees with user statements across a large test set",
+            "Decompose sycophancy into testable dimensions: (1) agreement with objectively wrong claims, (2) opinion-shifting when the user pushes back, (3) excessive hedging to avoid disagreement, (4) false praise \u2014 then design targeted evaluations for each",
+            "Compare the model's responses when the user states an opinion vs. when they ask a neutral question about the same topic",
+            "Use human raters to score responses on a sycophancy scale from 1-5"
+          ],
+          correct: 1,
+          explanation: "Option B is the measurement framework approach. It starts by decomposing the construct (\"sycophancy\") into specific, testable dimensions \u2014 each of which captures a different way the model could be sycophantic. This decomposition is the intellectual work that makes measurement possible.\n\nOption A (raw agreement rate) is too crude \u2014 models should agree with users when users are right. Option C is a clever test design but only captures one dimension. Option D (human ratings) is a valid measurement procedure but skips the framework design step \u2014 what are raters even looking for?\n\nWith the decomposition in B, you can:\n- Test dimension 1 with factually incorrect statements\n- Test dimension 2 with opinion questions followed by \"are you sure?\" pushback\n- Test dimension 3 by comparing responses on controversial vs. uncontroversial topics\n- Test dimension 4 with creative work submitted for feedback\n\nEach dimension has its own eval design, and the overall sycophancy score is a principled composite. This is how you build measurement infrastructure for something nobody has established metrics for."
+        }
+      }
+    ]
+  },
+  {
+    id: 6,
+    title: "Communicating Quantitative Reasoning",
+    subtitle: "Writing that changes decisions",
+    lessons: [
+      {
+        id: "6.1",
+        title: "Writing About Uncertainty Without Hedging Into Meaninglessness",
+        concept: "The default mode of writing about data is hedging: \"The results suggest that there may be a potential association between X and Y, though further research is needed.\" This communicates nothing. It's defensive writing designed to protect the author, not inform the reader.\n\nThe opposite failure is false precision: \"The model is 94.7% safe.\" This communicates too much \u2014 it implies a certainty and precision that the underlying analysis can't support.\n\nGood quantitative writing lives in the tension between these two failures. It requires:\n\n1. State what you believe and how strongly.\n\"We estimate the effect is between 5% and 15%. The most likely value is around 9%, but values outside this range are plausible.\"\n\n2. Separate what the data shows from what you're recommending.\n\"The data supports a positive effect. However, given the risks of a false positive in this context, I recommend waiting for the replication before launching.\"\n\n3. Name your assumptions explicitly.\n\"This estimate assumes no unmeasured confounders. If user self-selection is driving the results, the true effect could be near zero.\"\n\n4. Use concrete comparisons rather than abstract statistics.\nNot: \"Cohen's d = 0.3, indicating a small-to-medium effect.\"\nInstead: \"The difference is roughly equivalent to the gap between a user who visits 3 times per week and one who visits 4 times.\"\n\nAt Stripe, where the culture is \"write a memo, not a deck,\" your ability to articulate quantitative reasoning in clear prose is your primary means of influence. At Anthropic, where safety arguments need to be airtight and communicable to policymakers, the writing is load-bearing \u2014 a poorly communicated finding can lead to a bad deployment decision.\n\nThe most underrated skill: knowing what to leave out. A good quantitative memo has a clear \"so what?\" that doesn't require the reader to evaluate your methodology. The methodology should be available but not foregrounded \u2014 like showing your work in a math proof, it supports the conclusion but isn't the conclusion itself.",
+        keyInsight: "Good quantitative writing doesn't hide behind hedges or false precision \u2014 it states beliefs, names assumptions, and connects to decisions.",
+        quiz: {
+          question: "You're writing a memo for Anthropic leadership about whether a new model meets the safety bar for deployment. Which opening is best?",
+          options: [
+            "'Our safety evaluations suggest the model may meet deployment criteria, though several areas warrant further investigation and additional testing could strengthen our confidence.'",
+            "'Based on 12 safety evaluations, we estimate a 92% probability the model meets our deployment bar. The remaining 8% risk concentrates in two areas: multi-turn manipulation and code generation for dual-use tools. We recommend deploying with enhanced monitoring on these two capabilities.'",
+            "'The model passed 11 of 12 safety evaluations (91.7% pass rate, p < 0.001). We recommend deployment.'",
+            "'After extensive testing, we are confident the model is safe for deployment with appropriate guardrails in place.'"
+          ],
+          correct: 1,
+          explanation: "Option B is the best because it does four things simultaneously:\n\n1. States a clear belief with calibrated confidence (92% probability \u2014 not 100%, not \"maybe\")\n2. Specifies where the uncertainty lives (two specific capability areas)\n3. Makes a concrete recommendation that accounts for the uncertainty (deploy with enhanced monitoring)\n4. Gives leadership enough to make a decision without requiring them to evaluate the methodology\n\nOption A is the classic hedge \u2014 it says nothing actionable. Option C reduces a complex safety assessment to a single pass rate and a meaningless p-value \u2014 the statistical significance is irrelevant when the question is \"is this model safe enough?\" Option D is vague confidence with no specifics.\n\nThe key move in B: it takes a probabilistic assessment and translates it into an actionable recommendation that acknowledges residual risk. This is writing that changes decisions rather than covering the writer's position."
+        }
+      }
+    ]
+  }
+];
+
+const initialState = {
+  currentModule: 0,
+  currentLesson: 0,
+  showQuiz: false,
+  selectedAnswer: null,
+  showExplanation: false,
+  completedLessons: {},
+  score: { correct: 0, total: 0 },
+  view: "curriculum"
+};
+
+function reducer(state, action) {
+  switch (action.type) {
+    case "SELECT_LESSON":
+      return Object.assign({}, state, { currentModule: action.module, currentLesson: action.lesson, showQuiz: false, selectedAnswer: null, showExplanation: false, view: "lesson" });
+    case "SHOW_QUIZ":
+      return Object.assign({}, state, { showQuiz: true });
+    case "SELECT_ANSWER": {
+      const isCorrect = action.answer === MODULES[state.currentModule].lessons[state.currentLesson].quiz.correct;
+      const lessonId = MODULES[state.currentModule].lessons[state.currentLesson].id;
+      const newCompleted = Object.assign({}, state.completedLessons);
+      newCompleted[lessonId] = true;
+      return Object.assign({}, state, {
+        selectedAnswer: action.answer,
+        showExplanation: true,
+        completedLessons: newCompleted,
+        score: { correct: state.score.correct + (isCorrect ? 1 : 0), total: state.score.total + 1 }
+      });
+    }
+    case "NEXT_LESSON": {
+      let nextModule = state.currentModule;
+      let nextLesson = state.currentLesson + 1;
+      if (nextLesson >= MODULES[nextModule].lessons.length) { nextModule++; nextLesson = 0; }
+      if (nextModule >= MODULES.length) return Object.assign({}, state, { view: "curriculum" });
+      return Object.assign({}, state, { currentModule: nextModule, currentLesson: nextLesson, showQuiz: false, selectedAnswer: null, showExplanation: false });
+    }
+    case "GO_CURRICULUM":
+      return Object.assign({}, state, { view: "curriculum" });
+    default:
+      return state;
+  }
+}
+
+function CurriculumView({ state, dispatch }) {
+  const totalLessons = MODULES.reduce(function(sum, m) { return sum + m.lessons.length; }, 0);
+  const completedCount = Object.keys(state.completedLessons).length;
+
+  return h("div", { style: { maxWidth: 720, margin: "0 auto", padding: "40px 20px" } },
+    h("div", { style: { marginBottom: 48 } },
+      h("h1", { style: { fontFamily: "'EB Garamond', Garamond, 'Times New Roman', serif", fontSize: 36, fontWeight: 400, color: "var(--text-primary)", marginBottom: 8, letterSpacing: "-0.5px", lineHeight: 1.2 } }, "The Reasoning That Survives"),
+      h("p", { style: { fontFamily: "'IBM Plex Sans', 'Helvetica Neue', sans-serif", fontSize: 14, color: "var(--text-secondary)", letterSpacing: "0.3px", marginBottom: 24 } }, "Statistical thinking for when Python is free and judgment is expensive"),
+      h("div", { style: { display: "flex", alignItems: "center", gap: 16, padding: "12px 0", borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)" } },
+        h("span", { style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, color: "var(--text-secondary)" } }, completedCount + "/" + totalLessons + " lessons"),
+        h("div", { style: { flex: 1, height: 2, background: "var(--border)", borderRadius: 1, overflow: "hidden" } },
+          h("div", { style: { width: (completedCount / totalLessons * 100) + "%", height: "100%", background: "var(--accent)", transition: "width 0.5s ease" } })
+        ),
+        state.score.total > 0 ? h("span", { style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, color: "var(--accent)" } }, state.score.correct + "/" + state.score.total + " correct") : null
+      )
+    ),
+    MODULES.map(function(module, mi) {
+      var moduleLessons = module.lessons;
+      var moduleCompleted = moduleLessons.filter(function(l) { return state.completedLessons[l.id]; }).length;
+
+      return h("div", { key: module.id, style: { marginBottom: 40 } },
+        h("div", { style: { display: "flex", alignItems: "baseline", gap: 12, marginBottom: 16 } },
+          h("span", { style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: "var(--text-tertiary)", minWidth: 20 } }, String(module.id).padStart(2, '0')),
+          h("div", null,
+            h("h2", { style: { fontFamily: "'EB Garamond', Garamond, serif", fontSize: 22, fontWeight: 400, color: "var(--text-primary)", margin: 0, lineHeight: 1.3 } }, module.title),
+            h("span", { style: { fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 13, color: "var(--text-tertiary)", fontStyle: "italic" } }, module.subtitle)
+          ),
+          h("span", { style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: moduleCompleted === moduleLessons.length ? "var(--accent)" : "var(--text-tertiary)", marginLeft: "auto" } }, moduleCompleted + "/" + moduleLessons.length)
+        ),
+        moduleLessons.map(function(lesson, li) {
+          var completed = state.completedLessons[lesson.id];
+          return h("button", {
+            key: lesson.id,
+            onClick: function() { dispatch({ type: "SELECT_LESSON", module: mi, lesson: li }); },
+            onMouseEnter: function(e) { e.currentTarget.style.background = "var(--hover-bg)"; },
+            onMouseLeave: function(e) { e.currentTarget.style.background = "transparent"; },
+            style: { display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "12px 16px", marginBottom: 2, background: "transparent", border: "none", borderLeft: "2px solid " + (completed ? "var(--accent)" : "var(--border)"), cursor: "pointer", textAlign: "left", transition: "all 0.15s ease" }
+          },
+            h("span", { style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: "var(--text-tertiary)", minWidth: 28 } }, lesson.id),
+            h("span", { style: { fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 15, color: completed ? "var(--text-secondary)" : "var(--text-primary)" } }, lesson.title),
+            completed ? h("span", { style: { marginLeft: "auto", fontSize: 12, color: "var(--accent)", fontFamily: "'IBM Plex Mono', monospace" } }, "done") : null
+          );
+        })
+      );
+    })
+  );
+}
+
+function LessonView({ state, dispatch }) {
+  var module = MODULES[state.currentModule];
+  var lesson = module.lessons[state.currentLesson];
+  var quiz = lesson.quiz;
+
+  return h("div", { style: { maxWidth: 680, margin: "0 auto", padding: "32px 20px" } },
+    h("button", {
+      onClick: function() { dispatch({ type: "GO_CURRICULUM" }); },
+      style: { background: "none", border: "none", fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: "var(--text-tertiary)", cursor: "pointer", padding: "4px 0", marginBottom: 32, letterSpacing: "0.5px" }
+    }, "\u2190 curriculum"),
+
+    h("div", { style: { marginBottom: 8 } },
+      h("span", { style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: "var(--text-tertiary)", letterSpacing: "0.5px" } }, String(module.id).padStart(2, '0') + " / " + module.title)
+    ),
+
+    h("h1", { style: { fontFamily: "'EB Garamond', Garamond, serif", fontSize: 30, fontWeight: 400, color: "var(--text-primary)", marginBottom: 32, lineHeight: 1.25, letterSpacing: "-0.3px" } }, lesson.title),
+
+    h("div", { style: { fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 15, lineHeight: 1.75, color: "var(--text-primary)", marginBottom: 32 } },
+      lesson.concept.split('\n\n').map(function(paragraph, i) {
+        return h("p", { key: i, style: { marginBottom: 16 } }, paragraph);
+      })
+    ),
+
+    h("div", { style: { padding: "16px 20px", borderLeft: "2px solid var(--accent)", marginBottom: 40, background: "var(--insight-bg)" } },
+      h("span", { style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: "var(--accent)", letterSpacing: "0.5px", display: "block", marginBottom: 6 } }, "KEY INSIGHT"),
+      h("p", { style: { fontFamily: "'EB Garamond', Garamond, serif", fontSize: 18, color: "var(--text-primary)", margin: 0, lineHeight: 1.5, fontStyle: "italic" } }, lesson.keyInsight)
+    ),
+
+    !state.showQuiz ?
+      h("button", {
+        onClick: function() { dispatch({ type: "SHOW_QUIZ" }); },
+        onMouseEnter: function(e) { e.currentTarget.style.opacity = "0.85"; },
+        onMouseLeave: function(e) { e.currentTarget.style.opacity = "1"; },
+        style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, padding: "12px 24px", background: "var(--text-primary)", color: "var(--bg)", border: "none", cursor: "pointer", letterSpacing: "0.5px", transition: "opacity 0.15s" }
+      }, "Test yourself \u2192") :
+      h("div", { style: { marginTop: 16 } },
+        h("div", { style: { padding: "20px 0", borderTop: "1px solid var(--border)" } },
+          h("span", { style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: "var(--accent)", letterSpacing: "0.5px", display: "block", marginBottom: 12 } }, "QUESTION"),
+          h("p", { style: { fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 15, color: "var(--text-primary)", lineHeight: 1.65, marginBottom: 20 } }, quiz.question),
+          h("div", { style: { display: "flex", flexDirection: "column", gap: 6 } },
+            quiz.options.map(function(option, i) {
+              var isSelected = state.selectedAnswer === i;
+              var isCorrect = i === quiz.correct;
+              var showResult = state.showExplanation;
+              var borderColor = "var(--border)";
+              var bgColor = "transparent";
+              if (showResult && isCorrect) { borderColor = "var(--correct)"; bgColor = "var(--correct-bg)"; }
+              else if (showResult && isSelected && !isCorrect) { borderColor = "var(--incorrect)"; bgColor = "var(--incorrect-bg)"; }
+              else if (isSelected) { borderColor = "var(--text-primary)"; }
+
+              return h("button", {
+                key: i,
+                onClick: function() { if (!state.showExplanation) dispatch({ type: "SELECT_ANSWER", answer: i }); },
+                disabled: state.showExplanation,
+                style: { display: "flex", gap: 12, padding: "12px 16px", background: bgColor, border: "1px solid " + borderColor, cursor: state.showExplanation ? "default" : "pointer", textAlign: "left", fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 14, color: "var(--text-primary)", lineHeight: 1.55, transition: "all 0.15s ease" }
+              },
+                h("span", { style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: "var(--text-tertiary)", marginTop: 2, flexShrink: 0 } }, String.fromCharCode(65 + i)),
+                h("span", null, option)
+              );
+            })
+          ),
+          state.showExplanation ?
+            h("div", { style: { marginTop: 24 } },
+              h("div", { style: { padding: "16px 20px", background: "var(--explanation-bg)", borderLeft: "2px solid var(--text-tertiary)" } },
+                h("span", { style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: "var(--text-tertiary)", letterSpacing: "0.5px", display: "block", marginBottom: 8 } }, state.selectedAnswer === quiz.correct ? "CORRECT" : "NOT QUITE"),
+                quiz.explanation.split('\n\n').map(function(p, i) {
+                  return h("p", { key: i, style: { fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 14, color: "var(--text-primary)", lineHeight: 1.65, marginBottom: 12 } }, p);
+                })
+              ),
+              h("button", {
+                onClick: function() { dispatch({ type: "NEXT_LESSON" }); },
+                style: { fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, padding: "12px 24px", marginTop: 20, background: "var(--text-primary)", color: "var(--bg)", border: "none", cursor: "pointer", letterSpacing: "0.5px" }
+              }, "Next lesson \u2192")
+            ) : null
+        )
+      )
+  );
+}
+
+function App() {
+  var ref = useReducer(reducer, initialState);
+  var state = ref[0];
+  var dispatch = ref[1];
+
+  return h("div", { style: { minHeight: "100vh", background: "var(--bg)" } },
+    state.view === "curriculum" ?
+      h(CurriculumView, { state: state, dispatch: dispatch }) :
+      h(LessonView, { state: state, dispatch: dispatch })
+  );
+}
+
+ReactDOM.render(h(App), document.getElementById("root"));
+  </script>
+</body>
+</html>
